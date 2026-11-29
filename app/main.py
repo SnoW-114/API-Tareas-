@@ -1,125 +1,103 @@
-from fastapi import FastAPI, HTTPException 
-from pydantic import BaseModel 
-from app.database import get_connection, create_table
+from fastapi import FastAPI, HTTPException, Depends
+from sqlalchemy import select 
+from sqlalchemy.orm import Session
+from app import models, schemas
+from app.database import Base, engine, get_db 
+
 
 app = FastAPI()
-create_table()  # Crear la tabla al iniciar la aplicación 
-
-class Tarea(BaseModel):
-    titulo: str
-    descripcion: str | None = None
-    completada: bool = False 
+Base.metadata.create_all(bind=engine)
 
 @app.get("/")
 def inicio():
     return {"mensaje": "FUNCIONAAAAAA!!!!!!!!"}
 
 
-@app.post("/tareas")
-def crear_tarea(tarea: Tarea):
-    conn = get_connection()
-    cursor = conn.execute("INSERT INTO tareas (titulo, descripcion, completada) VALUES (?, ?, ?)",(tarea.titulo, tarea.descripcion, int(tarea.completada)))
-    conn.commit()
-    nuevo_id = cursor.lastrowid 
-    conn.close()
-    return {"id": nuevo_id, **tarea.model_dump()}
+@app.post("/tareas", response_model= schemas.TareaRespuesta)
+def crear_tarea(tarea: schemas.TareaCrear, db: Session = Depends(get_db)):
+    nueva = models.Tarea(**tarea.model_dump())
+    db.add(nueva)
+    db.commit()
+    db.refresh(nueva)
+    return nueva 
 
 
-@app.get("/tareas")
-def listar_tareas():
-    conn = get_connection()
-    filas = conn.execute("SELECT * FROM tareas").fetchall()
-    conn.close()
-    return [dict(fila) for fila in filas ]
+@app.get("/tareas", response_model=list[schemas.TareaRespuesta])
+def listar_tareas(db: Session = Depends(get_db)):
+
+    return db.scalars(select(models.Tarea)).all()
+
+
+@app.get("/tareas/{tarea_id}", response_model=schemas.TareaRespuesta)
+def obtener_tarea(tarea_id: int, db: Session = Depends(get_db)):
+   tarea = db.get(models.Tarea, tarea_id)
+   if tarea is None:
+       raise HTTPException(status_code=404, detail="Tarea no encontrada")
+   return tarea
+
+
+@app.put("/tareas/{tarea_id}", response_model=schemas.TareaRespuesta)
+def actualizar_tarea(tarea_id: int, datos: schemas.TareaCrear, db: Session = Depends(get_db)):
+    tarea = db.get(models.Tarea, tarea_id)
+    if tarea is None:
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
+
+
+    tarea.titulo = datos.titulo
+    tarea.descripcion = datos.descripcion
+    tarea.completada = datos.completada
+
+
+    db.commit()
+    db.refresh(tarea)
+    return tarea    
+
+
+
+@app.patch("/tareas/{tarea_id}", response_model=schemas.TareaRespuesta)
+def modificar_tarea(tarea_id: int, cambios: schemas.TareaParcial, db: Session = Depends(get_db)):
+    tarea = db.get(models.Tarea, tarea_id)
+    if tarea is None:
+        raise HTTPException(status_code=404, detail="Tarea no encontrada")
+    datos = cambios.model_dump(exclude_unset=True)
+
+    if not datos:
+        raise HTTPException(status_code=404, detail="No se envio nungun dato para actualizar")
+
+    if "titulo" in datos and datos["titulo"] is None:
+        raise HTTPException(status_code=400, detail="El título no puede ser null")
+
+    for campo, valor in datos.items():
+        setattr(tarea, campo, valor)
+
+    db.commit()
+    db.refresh(tarea)
+    return tarea  
 
 @app.delete("/tareas/{tarea_id}")
-def borrar_tarea(tarea_id: int):
-    conn = get_connection()
-    cursor = conn.execute("DELETE FROM tareas WHERE id = ?", (tarea_id,)) 
-    conn.commit()
-    filas_borradas = cursor.rowcount
-    conn.close()
-
-    if filas_borradas == 0:
+def borrar_tarea(tarea_id: int, db: Session = Depends(get_db)):
+    tarea = db.get(models.Tarea, tarea_id)
+    if tarea is None:
         raise HTTPException(status_code=404, detail="Tarea no encontrada")
-    return {"mensaje": f"Tarea {tarea_id} eliminada"}
 
-@app.put ("/tareas/{tarea_id}")
-def actualizar_tarea(tarea_id: int, tarea: Tarea):
-    conn = get_connection()
-    cursor = conn.execute("UPDATE tareas SET titulo = ?, descripcion = ?, completada = ? WHERE id = ?", (tarea.titulo, tarea.descripcion, int(tarea.completada), tarea_id),)
-    conn.commit()
-    filas_actualizadas = cursor.rowcount
-    conn.close()
-
-    if filas_actualizadas == 0:
-        raise HTTPException(status_code=404, detail="Tarea no encontrada")
-    return {"mensaje": f"Tarea {tarea_id} actualizada", **tarea.model_dump()}
+    db.delete(tarea)
+    db.commit()
+    return {"mesaje": f"Tarea {tarea_id} eliminada"}
 
 
-class Tarea_Parcial(BaseModel):
-    titulo:str | None = None 
-    descripcion: str | None = None 
-    completada: bool | None = None 
 
-@app.patch ("/tareas/{tarea_id}")
-def modificar_tarea(tarea_id: int, cambios: Tarea_Parcial):
-    datos =  cambios.model_dump(exclude_unset=True)
-    if not datos:
-        raise HTTPException(status_code=400, detail="No se actualizo ningun campo ^w^") 
-    if "titulo" in datos and datos["titulo"] is None:
-        raise HTTPException(status_code=400, detail="El titulo no puede ser NULL")
-    if "completada" in datos:
-        datos["completada"] = int(datos["completada"])
-        columnas = ", ".join(f"{campo} = ?" for campo in datos)
-        valores = list(datos.values()) + [tarea_id]
 
-        conn = get_connection()
-        cursor = conn.execute(f"UPDATE tareas SET {columnas} WHERE id = ?", valores)
-        conn.commit()
-    if cursor.rowcount == 0:
-        conn.close()
-        raise HTTPException(status_code=404, detail="Tarea  no enontrada")
-    fila = conn.execute("SELECT * FROM tareas WHERE id =?", (tarea_id,)).fetchone()
-    conn.close()
-    return dict(fila)
 
-@app.get("/tareas/{tarea_id}")
-def obtener_tarea(tarea_id: int):
-    conn = get_connection()
-    fila = conn.execute("SELECT * FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
-    conn.close()
-    if fila is None: 
-        raise HTTPException(status_code=404, detail= "Tarea no encontrada")
-    return dict(fila)
 
-class Tarea_Respuesta(BaseModel):
-    id: int
-    titulo: str
-    descripcion: str | None = None 
-    completada: bool 
-    fecha: str | None = None 
 
-@app.get ("/tareas/{tarea_id}", response_model=list[Tarea_Respuesta])
-def listar_tarea():
-    conn = get_connection()
-    filas = conn.execute("SELECT * FROM tareas").fetchall()
-    conn.close()
-    return [dict(fila) for fila in filas]
 
-@app.get ("/tareas/completadas", response_model= Tarea_Respuesta)
-def obtener_tarea (tarea_id: int ):
-    conn = get_connection()
-    filas = conn.execute("SELECT * FROM tareas").fetchall()
-    conn.close()
-    return [dict(fila) for fila in filas]
 
-@app.patch("/tareas/{tarea_id}/completada", response_model = Tarea_Respuesta)
-def modificar_tarea(tarea_id: int, cambios: Tarea_Parcial):
-      conn = get_connection()
-      filas = conn.execute("SELECT * FROM tareas").fetchall()
-      conn.close()
-      return [dict(fila) for fila in filas]
+
+
+
+
+
+
 
 
 

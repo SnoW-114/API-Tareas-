@@ -1,18 +1,17 @@
-import sqlite3
+from sqlalchemy import create_engine 
+from sqlalchemy.orm import sessionmaker, DeclarativeBase 
 
-def get_connection():
-    conn = sqlite3.connect('tareas.db', check_same_thread=False)
-    conn.row_factory = sqlite3.Row
-    return conn 
+DATABASE_URL = "sqlite:///./tareas.db"
+engine =create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
+SessionLocal = sessionmaker(bind=engine, autoflush=False)
 
-def create_table():
-    conn = get_connection()
-    conn.execute("""CREATE TABLE IF NOT EXISTS tareas (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    titulo TEXT NOT NULL,
-                    descripcion TEXT,
-                    completada NOT NULL DEFAULT O,
-                    fecha TEXT DEFAULT CURRENT_TIMESTAMP
-                )""")
-    conn.commit()
-    conn.close()
+class Base(DeclarativeBase):
+    pass
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db 
+    finally:
+        db.close()
+        
