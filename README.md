@@ -62,6 +62,12 @@ La documentación interactiva queda en http://127.0.0.1:8000/docs
 
 - [x] Reorganizar el código en módulos
 - [x] Migrar a SQLAlchemy
-- [ ] Agregar pruebas con pytest
+- [x] Agregar pruebas con pytest
 - [ ] Autenticación de usuarios
+
+## 🧪 Pruebas
+
+```bash
+python -m pytest -v
+```
 
