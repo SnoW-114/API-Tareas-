@@ -1,0 +1,17 @@
+def test_inicio(client):
+    respuesta = client.get("/")
+    assert respuesta.status_code == 200
+
+def test_listar_tareas_vacio(client):
+    respuesta = client.get("/tareas")
+    assert respuesta.status_code == 200
+    assert respuesta.json() == []
+
+def test_crear_tarea(client):
+    respuesta = client.post("/tareas", json={"titulo": "Probar pytest"})
+    assert respuesta.status_code == 200
+
+    datos = respuesta.json()
+    assert datos["titulo"] == "Probar pytest"
+    assert datos["completada"] is False
+    assert "id" in datos 
