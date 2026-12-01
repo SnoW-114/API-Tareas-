@@ -15,3 +15,12 @@ def test_crear_tarea(client):
     assert datos["titulo"] == "Probar pytest"
     assert datos["completada"] is False
     assert "id" in datos 
+
+def test_obtener_tarea(client):
+    creada = client.post("/tareas", json={"titulo": "Tarea de prueba"})
+    tarea_id = creada.json()["id"]
+
+    respuesta = client.get(f"/tareas/{tarea_id}")
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["titulo"] == "Tarea de prueba"
