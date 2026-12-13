@@ -1,3 +1,6 @@
+
+
+
 def test_inicio(client):
     respuesta = client.get("/")
     assert respuesta.status_code == 200
@@ -28,3 +31,15 @@ def test_obtener_tarea(client):
 def test_obtener_tarea_inexistente(client):
     respuesta = client.get("/tareas/999")
     assert respuesta.status_code == 404
+
+def test_modificar_tarea_parcialmente(client):
+    titulo = "Tarea original"
+    creada = client.post("/tareas", json={"titulo": titulo, "descripcion": "Texto"})
+    tarea_id = creada.json()["id"]
+
+    respuesta = client.patch(f"/tareas/{tarea_id}", json={"completada": True})
+
+    assert respuesta.status_code == 200
+    assert respuesta.json()["completada"] is True
+    assert respuesta.json()["titulo"] == titulo
+
