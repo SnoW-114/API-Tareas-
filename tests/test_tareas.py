@@ -1,6 +1,4 @@
 
-
-
 def test_inicio(client):
     respuesta = client.get("/")
     assert respuesta.status_code == 200
@@ -42,4 +40,15 @@ def test_modificar_tarea_parcialmente(client):
     assert respuesta.status_code == 200
     assert respuesta.json()["completada"] is True
     assert respuesta.json()["titulo"] == titulo
+
+def test_eliminar_tarea(client):
+    creada = client.post("/tareas", json={"titulo": "Tarea a eliminar"})
+    tarea_id = creada.json()["id"]
+
+    respuesta = client.delete(f"/tareas/{tarea_id}")
+    assert respuesta.status_code == 200
+ 
+    respuesta = client.get(f"/tareas/{tarea_id}")
+    assert respuesta.status_code == 404
+
 
