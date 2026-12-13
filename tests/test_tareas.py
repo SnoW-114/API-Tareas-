@@ -51,4 +51,21 @@ def test_eliminar_tarea(client):
     respuesta = client.get(f"/tareas/{tarea_id}")
     assert respuesta.status_code == 404
 
+def test_reemplazar_tarea_completa(client):
+    creada = client.post("/tareas", json={"titulo": "Tarea a reemplazar"})
+    tarea_id = creada.json()["id"]
+
+    nueva_tarea = {
+        "titulo": "Tarea reemplazada",
+        "descripcion": "Nueva descripción",
+        "completada": True
+    }
+
+    respuesta = client.put(f"/tareas/{tarea_id}", json=nueva_tarea)
+    assert respuesta.status_code == 200
+
+    datos = respuesta.json()
+    assert datos["titulo"] == nueva_tarea["titulo"]
+    assert datos["descripcion"] == nueva_tarea["descripcion"]
+    assert datos["completada"] is True
 
