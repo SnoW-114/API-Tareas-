@@ -24,3 +24,7 @@ def test_obtener_tarea(client):
 
     assert respuesta.status_code == 200
     assert respuesta.json()["titulo"] == "Tarea de prueba"
+
+def test_obtener_tarea_inexistente(client):
+    respuesta = client.get("/tareas/999")
+    assert respuesta.status_code == 404
