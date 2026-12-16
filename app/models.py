@@ -13,3 +13,12 @@ class Tarea(Base):
     descripcion: Mapped[str | None] = mapped_column(String, nullable=True)
     completada: Mapped[bool] = mapped_column(Boolean, default=False)
     fecha: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+class Usuario(Base):
+
+    __tablename__ = "usuarios"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nombre: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    contraseña_hash: Mapped[str] = mapped_column(String, nullable=False)
+
