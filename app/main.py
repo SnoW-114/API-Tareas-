@@ -96,7 +96,7 @@ def registrar_usuario(usuario: schemas.UsuarioCrear, db:Session = Depends(get_db
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=400, detail="Ese nombre de usuario ya existe")
+        raise HTTPException(status_code=409, detail="Ese nombre de usuario ya existe")
     db.refresh(nuevo)
     return nuevo 
 
