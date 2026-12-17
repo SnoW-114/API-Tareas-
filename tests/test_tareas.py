@@ -69,3 +69,18 @@ def test_reemplazar_tarea_completa(client):
     assert datos["descripcion"] == nueva_tarea["descripcion"]
     assert datos["completada"] is True
 
+def test_registrar_usuario(client):
+    respuesta = client.post("/usuarios", json={"nombre": "Carlos", "contraseña": "password123"})
+
+    assert respuesta.status_code == 201
+    datos = respuesta.json()
+    assert datos["nombre"] == "Carlos"
+    assert "id" in datos
+    assert "contraseña" not in datos  
+    assert "contraseña_hash" not in datos
+
+def test_registrar_usuario_existente(client):
+    cuerpo = {"nombre": "Carlos", "contraseña": "password123"}
+    client.post("/usuarios", json=cuerpo)
+    respuesta = client.post("/usuarios", json=cuerpo)
+    assert respuesta.status_code == 409
