@@ -1,8 +1,10 @@
+import bcrypt 
 from fastapi import FastAPI, HTTPException, Depends
 from sqlalchemy import select 
 from sqlalchemy.orm import Session
 from app import models, schemas
 from app.database import Base, engine, get_db 
+from sqlalchemy.exc import IntegrityError
 
 
 app = FastAPI()
@@ -84,8 +86,19 @@ def borrar_tarea(tarea_id: int, db: Session = Depends(get_db)):
     db.commit()
     return {"mesaje": f"Tarea {tarea_id} eliminada"}
 
+@app.post("/usuarios", response_model=schemas.UsuarioRespuesta, status_code=201)
+def registrar_usuario(usuario: schemas.UsuarioCrear, db:Session = Depends(get_db)):
+    hash_bytes = bcrypt.hashpw(usuario.contraseña.encode(), bcrypt.gensalt())
+    nuevo = models.Usuario(nombre=usuario.nombre, contraseña_hash=hash_bytes.decode())
+    db.add(nuevo)
 
-
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="Ese nombre de usuario ya existe")
+    db.refresh(nuevo)
+    return nuevo 
 
 
 
